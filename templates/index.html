@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <title>Travel Swarm</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+</head>
+<body class="bg-gray-100 p-10">
+    <div class="max-w-4xl mx-auto bg-white p-8 rounded-3xl shadow-xl">
+        <h1 class="text-3xl font-bold mb-6 text-blue-900">Elite Concierge</h1>
+        <textarea id="q" class="w-full p-4 border rounded-xl mb-4" placeholder="e.g. 5 days in Paris..."></textarea>
+        <button onclick="run()" id="btn" class="bg-blue-600 text-white px-8 py-3 rounded-lg font-bold">Orchestrate</button>
+        
+        <div id="loader" class="hidden mt-4 animate-pulse text-blue-500 font-bold">Agents working...</div>
+        
+        <div id="result" class="hidden mt-8 pt-8 border-t">
+            <button onclick="download()" class="mb-4 bg-red-500 text-white px-4 py-2 rounded">Download PDF</button>
+            <div id="out" class="prose max-w-none"></div>
+        </div>
+    </div>
+
+    <script>
+        let rawBudget = "";
+
+        async function run() {
+            const btn = document.getElementById('btn');
+            const loader = document.getElementById('loader');
+            btn.disabled = true; loader.classList.remove('hidden');
+
+            const res = await fetch('/plan', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ query: document.getElementById('q').value })
+            });
+            const data = await res.json();
+            
+            rawBudget = data.budget_raw;
+            document.getElementById('result').classList.remove('hidden');
+            document.getElementById('out').innerHTML = marked.parse(data.itinerary);
+            
+            btn.disabled = false; loader.classList.add('hidden');
+        }
+
+        async function download() {
+            const text = document.getElementById('out').innerText;
+            const res = await fetch('/download', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ text: text, budget: rawBudget })
+            });
+
+            // CRITICAL FIX: Handle response as BLOB
+            const blob = await res.blob();
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = "Travel_Dossier.pdf";
+            a.click();
+        }
+    </script>
+</body>
+</html>
